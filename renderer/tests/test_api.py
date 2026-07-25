@@ -39,6 +39,8 @@ async def test_editor_uses_ingress_relative_api_urls() -> None:
     assert "api('api/editor/config')" in response.text
     assert "fetch('/api/editor/config')" not in response.text
     assert "Save and publish" in response.text
+    assert "display checks for changes every 10 seconds" in response.text
+    assert "Request failed:" in response.text
     assert "Add content" in response.text
     assert "Image file" in response.text
     assert "font_family" in response.text

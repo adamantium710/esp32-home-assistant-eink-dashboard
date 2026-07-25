@@ -8,7 +8,7 @@
     :root{color-scheme:light;--ink:#172033;--muted:#667085;--line:#d8dee9;--panel:#fff;--accent:#3157d5;--soft:#eef2ff;--good:#15803d;--warn:#b45309;--bad:#b42318}
     *{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
     button,input,select,textarea{font:inherit}button{cursor:pointer;border:1px solid var(--line);border-radius:7px;background:#fff;padding:7px 10px;color:var(--ink)}
-    button:hover{border-color:#9aa7bc;background:#f8fafc}button.primary{background:var(--accent);border-color:var(--accent);color:#fff}button.danger{color:var(--bad)}
+    button:hover{border-color:#9aa7bc;background:#f8fafc}button:disabled{cursor:wait;opacity:.6}button.primary{background:var(--accent);border-color:var(--accent);color:#fff}button.danger{color:var(--bad)}
     input,select,textarea{width:100%;border:1px solid var(--line);border-radius:6px;padding:7px;background:#fff;color:var(--ink)}textarea{resize:vertical;min-height:70px}
     label{display:block;color:#344054;font-size:12px;font-weight:600}label>input,label>select,label>textarea{margin-top:4px;font-weight:400}
     header{display:flex;align-items:center;gap:16px;justify-content:space-between;padding:12px 18px;background:#111827;color:#fff;position:sticky;top:0;z-index:20}
@@ -38,9 +38,9 @@
   <header>
     <div><h1>E-paper dashboard designer</h1><div id="saveStatus" class="save-status">Loading dashboard…</div></div>
     <div class="header-actions">
-      <button onclick="manualRefresh()">Refresh screen</button>
+      <button id="refreshButton" onclick="manualRefresh()">Refresh screen</button>
       <button onclick="previewNow()">Refresh preview</button>
-      <button class="primary" onclick="save()">Save and publish</button>
+      <button id="saveButton" class="primary" onclick="save()">Save and publish</button>
     </div>
   </header>
   <main class="workspace">
@@ -130,6 +130,11 @@
     const iconOptions=[['auto','Automatic'],['none','No icon'],['sun','Sun'],['moon','Moon'],['cloud','Cloud'],['partly-cloudy','Partly cloudy'],['rain','Rain'],['heavy-rain','Heavy rain'],['snow','Snow'],['sleet','Sleet'],['fog','Fog'],['hail','Hail'],['lightning','Lightning'],['lightning-rain','Thunderstorm'],['wind','Wind'],['temperature','Temperature'],['humidity','Humidity'],['person','Person'],['door','Door'],['alert','Alert'],['check','All clear'],['home','Home'],['clock','Clock']];
     let editorToken=sessionStorage.getItem('eink-editor-token')||'';
     async function api(url,options={}){const headers={...(options.headers||{})};if(editorToken)headers.authorization='Bearer '+editorToken;const response=await fetch(url,{...options,headers});if(response.status===401&&!editorToken){const token=prompt('Editor token:');if(token){editorToken=token;sessionStorage.setItem('eink-editor-token',token);return api(url,options)}}return response}
+    async function action(buttonId,working,operation){
+      const button=$(buttonId),original=button.textContent;button.disabled=true;button.textContent=working;$('saveStatus').textContent=working;
+      try{return await operation()}catch(error){$('saveStatus').textContent='Request failed: '+(error?.message||error);return null}
+      finally{button.disabled=false;button.textContent=original}
+    }
     function clone(value){return JSON.parse(JSON.stringify(value))}
     function blocks(){dashboard.layout=dashboard.layout||{blocks:[]};dashboard.layout.blocks=dashboard.layout.blocks||[];return dashboard.layout.blocks}
     function esc(value){return String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]))}
@@ -245,10 +250,10 @@
       ]}}
       selectedIndex=blocks().length?0:-1;$('showUpdated').checked=!!dashboard.layout.show_updated;renderAll();schedulePreview()
     }
-    async function save(){dashboard.title=$('title').value;const response=await api('api/editor/config',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(dashboard)});$('saveStatus').textContent=response.ok?'Saved. The display will receive this layout on its next poll.':'Save failed: '+await response.text();if(response.ok){savedDashboard=clone(dashboard);await drawPreview('currentPreview',savedDashboard)}}
+    async function save(){return action('saveButton','Saving and publishing...',async()=>{dashboard.title=$('title').value;const response=await api('api/editor/config',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(dashboard)});$('saveStatus').textContent=response.ok?'Saved and published. The display checks for changes every 10 seconds.':'Save failed: '+await response.text();if(response.ok){savedDashboard=clone(dashboard);await drawPreview('currentPreview',savedDashboard)}return response})}
     function formatTime(value){return value?new Date(value).toLocaleString():'not recorded'}
     async function loadStatus(){const response=await api('api/editor/status');if(!response.ok)return;const status=await response.json();$('statusIcon').className='status-dot '+status.status;$('overallStatus').textContent=status.status;$('haStatus').textContent=status.ha_status;$('deviceStatus').textContent=status.device_status;$('nextRefresh').textContent=status.next_planned_refresh?'Next planned refresh: '+formatTime(status.next_planned_refresh):'Waiting for the device to poll';$('refreshInterval').value=status.poll_interval_seconds}
-    async function manualRefresh(){const response=await api('api/editor/refresh',{method:'POST'});$('saveStatus').textContent=response.ok?'A display refresh is queued for the next device poll.':'Could not queue a refresh.';loadStatus()}
+    async function manualRefresh(){return action('refreshButton','Queuing refresh...',async()=>{const response=await api('api/editor/refresh',{method:'POST'});$('saveStatus').textContent=response.ok?'Refresh queued. The display checks for it every 10 seconds.':'Could not queue a refresh: '+await response.text();await loadStatus();return response})}
     async function saveRefreshWindow(){const seconds=Number($('refreshInterval').value),response=await api('api/editor/settings',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({poll_interval_seconds:seconds})});$('saveStatus').textContent=response.ok?'Refresh window saved.':'Refresh window must be between 60 and 86400 seconds.';loadStatus()}
     load();setInterval(loadStatus,30000);
   </script>

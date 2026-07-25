@@ -33,5 +33,7 @@ constexpr int EPD_MOSI_PIN = 23;
 constexpr uint16_t DISPLAY_WIDTH = 400;
 constexpr uint16_t DISPLAY_HEIGHT = 300;
 constexpr size_t FRAME_PAYLOAD_LENGTH = DISPLAY_WIDTH * DISPLAY_HEIGHT / 8;
-constexpr uint32_t FRAME_POLL_INTERVAL_MS = 600000UL;
+// Check the renderer frequently. ETags keep unchanged checks lightweight and
+// the separate physical refresh guard protects the e-paper panel.
+constexpr uint32_t FRAME_SERVER_CHECK_INTERVAL_MS = 10000UL;
 constexpr uint32_t FRAME_MIN_REFRESH_INTERVAL_MS = 180000UL;

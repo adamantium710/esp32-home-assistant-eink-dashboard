@@ -15,7 +15,6 @@ EinkDisplay display(GxEPD2_420_GDEY042T81(EPD_CS_PIN, EPD_DC_PIN, EPD_RST_PIN,
 uint8_t frame_payload[frame_protocol::PAYLOAD_LENGTH];
 String last_etag;
 uint32_t last_refresh_ms = 0;
-uint32_t poll_interval_ms = FRAME_POLL_INTERVAL_MS;
 bool has_refreshed = false;
 
 bool read_exact(WiFiClient& stream, uint8_t* target, size_t length) {
@@ -76,11 +75,6 @@ void connect_wifi() {
 }
 
 bool refresh_from_renderer() {
-  if (has_refreshed && millis() - last_refresh_ms < FRAME_MIN_REFRESH_INTERVAL_MS) {
-    Serial.println("Refresh suppressed by minimum interval");
-    return false;
-  }
-
   HTTPClient http;
   const String endpoint = String(RENDERER_URL) + "/v1/devices/" + DEVICE_ID + "/frame";
   if (!http.begin(endpoint)) {
@@ -94,11 +88,6 @@ bool refresh_from_renderer() {
 
   const int status = http.GET();
   if (status == HTTP_CODE_NOT_MODIFIED) {
-    const long seconds = http.header("X-Refresh-Interval-Seconds").toInt();
-    if (seconds >= 60 && seconds <= 86400) {
-      poll_interval_ms = static_cast<uint32_t>(seconds) * 1000UL;
-      Serial.printf("Poll interval: %ld seconds\n", seconds);
-    }
     Serial.println("Frame unchanged");
     http.end();
     return true;
@@ -138,10 +127,14 @@ bool refresh_from_renderer() {
   const String new_etag = http.header("ETag");
   const long seconds = http.header("X-Refresh-Interval-Seconds").toInt();
   if (seconds >= 60 && seconds <= 86400) {
-    poll_interval_ms = static_cast<uint32_t>(seconds) * 1000UL;
-    Serial.printf("Poll interval: %ld seconds\n", seconds);
+    Serial.printf("Maximum renderer refresh window: %ld seconds\n", seconds);
   }
   http.end();
+
+  if (has_refreshed && millis() - last_refresh_ms < FRAME_MIN_REFRESH_INTERVAL_MS) {
+    Serial.println("Changed frame pending: physical refresh safety interval is active");
+    return true;
+  }
 
   display.setFullWindow();
   display.firstPage();
@@ -176,5 +169,5 @@ void setup() {
 void loop() {
   connect_wifi();
   if (WiFi.status() == WL_CONNECTED) refresh_from_renderer();
-  delay(poll_interval_ms);
+  delay(FRAME_SERVER_CHECK_INTERVAL_MS);
 }

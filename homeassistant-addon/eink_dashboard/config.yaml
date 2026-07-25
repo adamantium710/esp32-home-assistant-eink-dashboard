@@ -1,5 +1,5 @@
 name: E-paper Dashboard
-version: "0.3.0"
+version: "0.3.1"
 slug: eink_dashboard
 description: Configurable Home Assistant e-paper dashboard renderer and layout editor.
 arch:

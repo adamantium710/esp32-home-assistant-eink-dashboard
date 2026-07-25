@@ -49,11 +49,13 @@ Default ESP32 DevKit-style wiring:
 | RST | GPIO16 |
 | BUSY | GPIO4 |
 | GND | GND |
-| VCC | ESP32 `5V`/`VIN` power pin when USB-powered, never a GPIO |
+| VCC | ESP32 `3V3` power pin, never a GPIO |
 
 The display is put into sleep/power-down after each update. V1 uses full
 black/white refreshes only and enforces a minimum physical refresh interval
-of 180 seconds. The default poll interval is 600 seconds.
+of 180 seconds. The ESP32 checks the renderer for a changed ETag every 10
+seconds. Unchanged checks return without touching the panel. The configurable
+refresh window defaults to 600 seconds and bounds time-driven renderer updates.
 
 ## Companion renderer
 
@@ -182,14 +184,14 @@ credentials.
 The firmware:
 
 1. Connects to Wi-Fi with retry/backoff.
-2. Requests the frame from the companion service and adopts its configured
-   refresh interval from `X-Refresh-Interval-Seconds`.
+2. Requests the frame from the companion service every 10 seconds and sends
+   `If-None-Match` after the first successful response.
 3. Validates magic, version, format, dimensions, length, and CRC32.
 4. Skips the display operation on HTTP 304.
 5. Transfers the bitmap to GxEPD2 and performs a full refresh.
 6. Sleeps the display controller.
-7. Polls again after the configured interval, subject to the three-minute
-   minimum physical refresh interval.
+7. Checks again after 10 seconds. A changed frame waits if necessary for the
+   three-minute minimum physical refresh interval.
 
 Renderer, Wi-Fi, HTTP, malformed-frame, and e-paper BUSY failures preserve
 the existing image. Diagnostics are written to USB serial. No failure path
