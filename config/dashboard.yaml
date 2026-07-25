@@ -1,0 +1,10 @@
+dashboard:
+  title: Home
+  weather_entity: weather.home
+  indoor_temperature_entity: sensor.example_temperature
+  indoor_humidity_entity: sensor.example_humidity
+  presence_entities:
+    - person.example_person
+  alert_entities:
+    - binary_sensor.example_front_door
+  status_entities: []

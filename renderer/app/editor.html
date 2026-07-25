@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>E-paper dashboard designer</title>
+  <style>
+    :root{color-scheme:light;--ink:#172033;--muted:#667085;--line:#d8dee9;--panel:#fff;--accent:#3157d5;--soft:#eef2ff;--good:#15803d;--warn:#b45309;--bad:#b42318}
+    *{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+    button,input,select,textarea{font:inherit}button{cursor:pointer;border:1px solid var(--line);border-radius:7px;background:#fff;padding:7px 10px;color:var(--ink)}
+    button:hover{border-color:#9aa7bc;background:#f8fafc}button.primary{background:var(--accent);border-color:var(--accent);color:#fff}button.danger{color:var(--bad)}
+    input,select,textarea{width:100%;border:1px solid var(--line);border-radius:6px;padding:7px;background:#fff;color:var(--ink)}textarea{resize:vertical;min-height:70px}
+    label{display:block;color:#344054;font-size:12px;font-weight:600}label>input,label>select,label>textarea{margin-top:4px;font-weight:400}
+    header{display:flex;align-items:center;gap:16px;justify-content:space-between;padding:12px 18px;background:#111827;color:#fff;position:sticky;top:0;z-index:20}
+    header h1{font-size:17px;margin:0}.header-actions,.button-row,.tool-grid,.inline{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+    .workspace{display:grid;grid-template-columns:300px minmax(430px,1fr) 340px;gap:14px;padding:14px;max-width:1480px;margin:auto}
+    .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 1px 2px #1018280c}
+    .panel-section{padding:14px;border-bottom:1px solid #e8ecf2}.panel-section:last-child{border-bottom:0}.panel h2,.panel h3{margin:0 0 10px}.panel h2{font-size:16px}.panel h3{font-size:13px}
+    .muted{color:var(--muted)}.status-dot{font-size:21px;line-height:10px}.online{color:var(--good)}.attention{color:var(--warn)}.offline{color:var(--bad)}
+    .tool-grid{display:grid;grid-template-columns:1fr 1fr}.tool-grid button{text-align:left}
+    .block-list{display:flex;flex-direction:column;gap:6px;max-height:42vh;overflow:auto}.block-row{display:grid;grid-template-columns:26px 1fr auto;gap:8px;align-items:center;border:1px solid var(--line);border-radius:7px;padding:8px;background:#fff;cursor:pointer}
+    .block-row.selected{border-color:var(--accent);background:var(--soft)}.block-icon{font-size:17px;text-align:center}.block-title{font-weight:650}.block-detail{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .preview-panel{padding:14px;display:flex;flex-direction:column;align-items:center;min-height:620px}.preview-head{width:100%;display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+    .screen-shell{background:#20242c;border-radius:11px;padding:16px;box-shadow:0 12px 30px #10182820}.screen{position:relative;width:400px;height:300px;background:#fff;overflow:hidden}
+    canvas{display:block;width:400px;height:300px;image-rendering:pixelated}.selection{position:absolute;border:2px solid #3157d5;background:#3157d516;pointer-events:none;display:none}.selection:after{content:"";position:absolute;width:7px;height:7px;background:#3157d5;right:-4px;bottom:-4px}
+    #previewCanvas{cursor:crosshair;touch-action:none}.preview-note{margin:12px 0 0;text-align:center}
+    .compare{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%;margin-top:18px}.mini-preview{overflow:auto}.mini-preview canvas{width:100%;height:auto;border:1px solid var(--line)}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.check{display:flex;gap:7px;align-items:center;font-weight:500}.check input{width:auto;margin:0}
+    .inspector-empty{padding:28px 14px;text-align:center;color:var(--muted)}.inspector-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+    .field-group{display:flex;flex-direction:column;gap:9px}.section-label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-top:3px}
+    .image-name{font-size:11px;color:var(--muted);overflow-wrap:anywhere}.save-status{min-height:20px;color:#dbe4ff;font-size:12px}
+    details summary{cursor:pointer;font-weight:650}.status-grid{display:grid;grid-template-columns:1fr auto;gap:5px 8px}
+    @media(max-width:1120px){.workspace{grid-template-columns:280px 1fr}.inspector{grid-column:1/-1}.compare{grid-template-columns:1fr}}
+    @media(max-width:760px){header{align-items:flex-start;flex-direction:column}.workspace{display:block;padding:8px}.panel{margin-bottom:10px}.screen-shell{padding:5px;max-width:100%;overflow:auto}.preview-panel{min-height:auto}.left-panel{position:static}.grid4{grid-template-columns:1fr 1fr}}
+  </style>
+</head>
+<body>
+  <header>
+    <div><h1>E-paper dashboard designer</h1><div id="saveStatus" class="save-status">Loading dashboard…</div></div>
+    <div class="header-actions">
+      <button onclick="manualRefresh()">Refresh screen</button>
+      <button onclick="previewNow()">Refresh preview</button>
+      <button class="primary" onclick="save()">Save and publish</button>
+    </div>
+  </header>
+  <main class="workspace">
+    <aside class="panel left-panel">
+      <div class="panel-section">
+        <h2>Add content</h2>
+        <div class="tool-grid">
+          <button onclick="addBlock('text')">T&nbsp; Text</button>
+          <button onclick="addHeadline()">H&nbsp; Headline</button>
+          <button onclick="addBlock('entity')">#&nbsp; Entity</button>
+          <button onclick="addBlock('image')">▧&nbsp; Image</button>
+          <button onclick="addBlock('icon')">◇&nbsp; Icon</button>
+          <button onclick="addBlock('clock')">◷&nbsp; Clock</button>
+          <button onclick="addBlock('weather')">☁&nbsp; Weather</button>
+          <button onclick="addBlock('presence')">⌂&nbsp; Presence</button>
+          <button onclick="addBlock('alert')">!&nbsp; Alerts</button>
+          <button onclick="addBlock('divider')">—&nbsp; Divider</button>
+          <button onclick="addBlock('shape')">□&nbsp; Shape</button>
+        </div>
+      </div>
+      <div class="panel-section">
+        <div class="inline" style="justify-content:space-between"><h2>Layers</h2><span id="blockCount" class="muted"></span></div>
+        <div id="blockList" class="block-list"></div>
+      </div>
+      <div class="panel-section">
+        <details>
+          <summary>Templates</summary>
+          <p class="muted">Templates replace the draft only. Nothing reaches the display until you save.</p>
+          <div class="button-row">
+            <button onclick="applyTemplate('editorial')">Editorial</button>
+            <button onclick="applyTemplate('tiles')">Information tiles</button>
+            <button onclick="applyTemplate('blank')">Blank</button>
+          </div>
+        </details>
+      </div>
+      <div class="panel-section">
+        <details open>
+          <summary>Display status</summary>
+          <div style="height:9px"></div>
+          <div class="status-grid">
+            <span><span id="statusIcon" class="status-dot attention">●</span> Overall</span><strong id="overallStatus">checking</strong>
+            <span>Home Assistant</span><span id="haStatus">checking</span>
+            <span>Device</span><span id="deviceStatus">checking</span>
+          </div>
+          <p id="nextRefresh" class="muted"></p>
+          <label>Maximum refresh window (seconds)<input id="refreshInterval" type="number" min="60" max="86400" step="60"></label>
+          <div class="button-row" style="margin-top:8px"><button onclick="saveRefreshWindow()">Save window</button></div>
+        </details>
+      </div>
+    </aside>
+
+    <section class="panel preview-panel">
+      <div class="preview-head"><div><h2>Draft screen</h2><span class="muted">400 × 300 monochrome pixels</span></div><span id="previewState" class="muted"></span></div>
+      <div class="screen-shell">
+        <div id="previewScreen" class="screen">
+          <canvas id="previewCanvas" width="400" height="300"></canvas>
+          <div id="selectionBox" class="selection"></div>
+        </div>
+      </div>
+      <p class="preview-note muted">Click an element to select it. Drag the blue outline to position it precisely.</p>
+      <div class="compare">
+        <div class="mini-preview"><h3>Currently published</h3><canvas id="currentPreview" width="400" height="300"></canvas></div>
+        <div><h3>Dashboard options</h3><div class="field-group">
+          <label>Dashboard name<input id="title" oninput="dashboard.title=this.value"></label>
+          <label class="check"><input id="showUpdated" type="checkbox" onchange="setLayoutOption('show_updated',this.checked)"> Show update time at the bottom</label>
+          <p class="muted">The name is metadata for Home Assistant. Add a text element when you want a title visible on the e-paper screen.</p>
+        </div></div>
+      </div>
+    </section>
+
+    <aside class="panel inspector">
+      <div class="panel-section"><h2>Element settings</h2><div id="inspector"></div></div>
+      <div class="panel-section">
+        <h3>Home Assistant entities</h3>
+        <input id="entitySearch" placeholder="Filter entities…" oninput="renderEntityBrowser()">
+        <select id="entities" size="9" onchange="useSelectedEntity()"></select>
+        <p class="muted">Select an entity here to assign it to the selected entity or weather element.</p>
+      </div>
+    </aside>
+  </main>
+  <datalist id="entityChoices"></datalist>
+  <script>
+    let dashboard={title:'Home',layout:{blocks:[]}},savedDashboard={title:'Home',layout:{blocks:[]}},entities=[],selectedIndex=-1,previewTimer=null,dragState=null;
+    const $=id=>document.getElementById(id);
+    const icons={text:'T',entity:'#',image:'▧',icon:'◇',clock:'◷',weather:'☁',presence:'⌂',alert:'!',divider:'—',shape:'□'};
+    const numericKeys=new Set(['x','y','w','h','font_size','label_font_size','padding','border_width','line_width','threshold','icon_size','icon_stroke','corner_radius','accent_width']);
+    const iconOptions=[['auto','Automatic'],['none','No icon'],['sun','Sun'],['moon','Moon'],['cloud','Cloud'],['partly-cloudy','Partly cloudy'],['rain','Rain'],['heavy-rain','Heavy rain'],['snow','Snow'],['sleet','Sleet'],['fog','Fog'],['hail','Hail'],['lightning','Lightning'],['lightning-rain','Thunderstorm'],['wind','Wind'],['temperature','Temperature'],['humidity','Humidity'],['person','Person'],['door','Door'],['alert','Alert'],['check','All clear'],['home','Home'],['clock','Clock']];
+    let editorToken=sessionStorage.getItem('eink-editor-token')||'';
+    async function api(url,options={}){const headers={...(options.headers||{})};if(editorToken)headers.authorization='Bearer '+editorToken;const response=await fetch(url,{...options,headers});if(response.status===401&&!editorToken){const token=prompt('Editor token:');if(token){editorToken=token;sessionStorage.setItem('eink-editor-token',token);return api(url,options)}}return response}
+    function clone(value){return JSON.parse(JSON.stringify(value))}
+    function blocks(){dashboard.layout=dashboard.layout||{blocks:[]};dashboard.layout.blocks=dashboard.layout.blocks||[];return dashboard.layout.blocks}
+    function esc(value){return String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]))}
+    function selected(){return selectedIndex>=0?blocks()[selectedIndex]:null}
+    function blockName(block,index){if(block.type==='text')return block.text||'Text';if(block.type==='entity'||block.type==='weather')return block.label||block.entity_id||'Entity';if(block.type==='image')return block.image_name||'Image';if(block.type==='icon')return `${block.icon_name||'home'} icon`;if(block.type==='clock')return 'Clock';if(block.type==='presence')return 'Presence';if(block.type==='alert')return 'Alerts';if(block.type==='divider')return 'Divider';if(block.type==='shape')return block.shape||'Shape';return `Element ${index+1}`}
+    async function load(){
+      const response=await api('api/editor/config');if(!response.ok){$('saveStatus').textContent='Unable to load the dashboard configuration.';return}
+      dashboard=await response.json();savedDashboard=clone(dashboard);$('title').value=dashboard.title||'';$('showUpdated').checked=!!dashboard.layout?.show_updated;
+      await loadEntities();selectedIndex=blocks().length?0:-1;renderAll();await drawPreview('currentPreview',savedDashboard);previewNow();loadStatus();$('saveStatus').textContent='Ready';
+    }
+    async function loadEntities(){const response=await api('api/editor/entities');if(!response.ok)return;entities=await response.json();$('entityChoices').innerHTML=entities.map(item=>`<option value="${esc(item.entity_id)}">${esc(item.name||item.state)}</option>`).join('');renderEntityBrowser()}
+    function renderEntityBrowser(){const query=$('entitySearch').value.trim().toLowerCase();const filtered=entities.filter(item=>!query||`${item.entity_id} ${item.name} ${item.state}`.toLowerCase().includes(query)).slice(0,500);$('entities').innerHTML=filtered.map(item=>`<option value="${esc(item.entity_id)}">${esc(item.entity_id)} — ${esc(item.name||item.state)}</option>`).join('')}
+    function defaultBlock(type){
+      const base={type,x:12,y:12,w:176,h:58,padding:6,border:false,card_style:'none',corner_radius:0,font_family:'sans',font_size:18,align:'left',valign:'top'};
+      if(type==='text')return {...base,text:'New text',w:240,h:44,font_size:24,bold:true};
+      if(type==='entity')return {...base,label:'Sensor',entity_id:entities[0]?.entity_id||'',show_label:true,show_icon:true,icon_name:'auto',icon_size:28,icon_stroke:2,font_size:24,card_style:'accent',padding:10,corner_radius:4};
+      if(type==='weather')return {...base,label:'Weather',entity_id:entities.find(e=>e.domain==='weather')?.entity_id||'',show_icon:true,icon_name:'auto',icon_size:48,icon_stroke:2,w:190,h:92,font_size:24};
+      if(type==='image')return {...base,w:120,h:100,fit:'contain',threshold:160,dither:true,border:false};
+      if(type==='icon')return {...base,icon_name:'home',icon_stroke:2,w:48,h:48,padding:3};
+      if(type==='clock')return {...base,format:'%H:%M',w:145,h:58,font_size:42,bold:true,align:'center',valign:'middle'};
+      if(type==='presence')return {...base,entity_ids:entities.filter(e=>e.domain==='person').slice(0,3).map(e=>e.entity_id),show_icon:true,icon_name:'person',icon_size:32,icon_stroke:2,w:180,h:76,font_size:14,card_style:'filled',corner_radius:8,padding:9};
+      if(type==='alert')return {...base,entity_ids:[],clear_text:'All clear',show_icon:true,icon_name:'auto',icon_size:24,icon_stroke:2,w:180,h:54,font_size:14,card_style:'underline',border_width:2};
+      if(type==='divider')return {...base,w:376,h:8,padding:0,line_width:2,orientation:'horizontal',border:false};
+      return {...base,type:'shape',shape:'rectangle',filled:false,w:80,h:60,padding:0,border:false,border_width:2};
+    }
+    function addBlock(type){blocks().push(defaultBlock(type));selectedIndex=blocks().length-1;renderAll();schedulePreview()}
+    function addHeadline(){blocks().push({type:'text',text:'BIG MESSAGE',x:12,y:70,w:376,h:130,padding:0,border:false,card_style:'none',font_family:'display',font_size:92,bold:true,align:'center',valign:'middle'});selectedIndex=blocks().length-1;renderAll();schedulePreview()}
+    function selectBlock(index){selectedIndex=index;renderAll()}
+    function renderAll(){renderBlockList();renderInspector();updateSelection()}
+    function renderBlockList(){
+      $('blockCount').textContent=`${blocks().length}/40`;
+      $('blockList').innerHTML=blocks().map((block,index)=>`<div class="block-row ${index===selectedIndex?'selected':''}" onclick="selectBlock(${index})"><div class="block-icon">${icons[block.type]||'•'}</div><div><div class="block-title">${esc(blockName(block,index))}</div><div class="block-detail">${esc(block.type)} · ${block.x??0},${block.y??0} · ${block.w??100}×${block.h??50}</div></div><button title="Toggle visibility" onclick="event.stopPropagation();toggleVisibility(${index})">${block.hidden?'○':'●'}</button></div>`).join('')||'<div class="muted">No elements yet. Add one above or choose a template.</div>';
+    }
+    function input(label,key,value,type='text',attrs=''){return `<label>${label}<input data-key="${key}" type="${type}" value="${esc(value)}" ${attrs}></label>`}
+    function selectField(label,key,value,options){return `<label>${label}<select data-key="${key}">${options.map(([v,n])=>`<option value="${esc(v)}" ${value===v?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`}
+    function checkbox(label,key,value){return `<label class="check"><input data-key="${key}" type="checkbox" ${value?'checked':''}> ${label}</label>`}
+    function typography(block){return `<div class="section-label">Typography</div><div class="grid2">${selectField('Font','font_family',block.font_family||'sans',[['sans','DejaVu Sans'],['sans_condensed','DejaVu Sans Condensed'],['serif','DejaVu Serif'],['mono','DejaVu Mono'],['noto_sans','Noto Sans'],['noto_serif','Noto Serif'],['noto_mono','Noto Mono'],['display','Noto Serif Display']])}${input('Size','font_size',block.font_size??16,'number','min="6" max="180"')}</div><div class="grid2">${selectField('Horizontal','align',block.align||'left',[['left','Left'],['center','Centre'],['right','Right']])}${selectField('Vertical','valign',block.valign||'top',[['top','Top'],['middle','Middle'],['bottom','Bottom']])}</div><div class="inline">${checkbox('Bold','bold',!!block.bold)}${checkbox('Italic','italic',!!block.italic)}</div><p class="muted">Font sizes can go up to 180 px. Increase the element height as well for oversized headlines.</p>`}
+    function iconControls(block,allowAuto=true){const options=allowAuto?iconOptions:iconOptions.filter(([value])=>!['auto','none'].includes(value));return `<div class="section-label">Icon</div>${selectField('Symbol','icon_name',block.icon_name||(allowAuto?'auto':'home'),options)}<div class="grid2">${input('Icon size','icon_size',block.icon_size??30,'number','min="12" max="96"')}${input('Stroke','icon_stroke',block.icon_stroke??2,'number','min="1" max="6"')}</div>${checkbox('Show icon','show_icon',block.show_icon!==false)}`}
+    function commonAppearance(block){const style=block.card_style??(block.border===false?'none':'outline');return `<div class="section-label">Card treatment</div>${selectField('Style','card_style',style,[['none','None'],['outline','Outline'],['underline','Underline'],['accent','Accent bar'],['filled','Solid black']])}<div class="grid2">${input('Padding','padding',block.padding??6,'number','min="0" max="24"')}${input('Corner radius','corner_radius',block.corner_radius??0,'number','min="0" max="18"')}</div><div class="grid2">${input('Line width','border_width',block.border_width??1,'number','min="1" max="6"')}${input('Accent width','accent_width',block.accent_width??5,'number','min="3" max="10"')}</div>${checkbox('Invert content','invert',!!block.invert)}`}
+    function renderInspector(){
+      const block=selected();if(!block){$('inspector').innerHTML='<div class="inspector-empty">Select an element on the screen or add a new one.</div>';return}
+      let specific='';
+      if(block.type==='text')specific=`<label>Text<textarea data-key="text">${esc(block.text||'')}</textarea></label>${typography(block)}${commonAppearance(block)}`;
+      else if(block.type==='entity')specific=`${input('Entity','entity_id',block.entity_id||'','text','list="entityChoices"')}${input('Label','label',block.label||'')}${input('Prefix','prefix',block.prefix||'')}${input('Suffix','suffix',block.suffix||'')}<div class="inline">${checkbox('Show label','show_label',block.show_label!==false)}</div>${iconControls(block)}${typography(block)}${commonAppearance(block)}`;
+      else if(block.type==='weather')specific=`${input('Weather entity','entity_id',block.entity_id||'','text','list="entityChoices"')}${input('Label','label',block.label||'Weather')}${iconControls(block)}${typography(block)}${commonAppearance(block)}`;
+      else if(block.type==='clock')specific=`${input('Time format','format',block.format||'%H:%M')}${typography(block)}${commonAppearance(block)}<p class="muted">Uses Python time formatting, for example %H:%M or %a %d %b.</p>`;
+      else if(block.type==='image')specific=`<label>Image file<input id="imageFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><div class="image-name">${esc(block.image_name||'No image selected')}</div>${selectField('Fit','fit',block.fit||'contain',[['contain','Contain'],['cover','Cover'],['stretch','Stretch']])}<div class="grid2">${input('Threshold','threshold',block.threshold??160,'number','min="0" max="255"')}<span></span></div><div class="inline">${checkbox('Dither','dither',block.dither!==false)}</div>${commonAppearance(block)}<button data-action="clear-image">Remove image</button>`;
+      else if(block.type==='icon')specific=`${selectField('Symbol','icon_name',block.icon_name||'home',iconOptions.filter(([value])=>!['auto','none'].includes(value)))}${input('Stroke','icon_stroke',block.icon_stroke??2,'number','min="1" max="6"')}${commonAppearance(block)}`;
+      else if(block.type==='divider')specific=`${selectField('Orientation','orientation',block.orientation||'horizontal',[['horizontal','Horizontal'],['vertical','Vertical']])}${input('Line width','line_width',block.line_width??2,'number','min="1" max="8"')}${checkbox('Invert','invert',!!block.invert)}`;
+      else if(block.type==='shape')specific=`${selectField('Shape','shape',block.shape||'rectangle',[['rectangle','Rectangle'],['ellipse','Ellipse']])}${input('Line width','border_width',block.border_width??2,'number','min="1" max="8"')}<div class="inline">${checkbox('Filled','filled',!!block.filled)}${checkbox('Invert','invert',!!block.invert)}</div>`;
+      else if(block.type==='presence'||block.type==='alert')specific=`<label>Entities (one per line)<textarea data-key="entity_ids" data-array="true">${esc((block.entity_ids||[]).join('\n'))}</textarea></label>${block.type==='alert'?input('Text when clear','clear_text',block.clear_text||'All clear'):''}${iconControls(block)}${typography(block)}${commonAppearance(block)}`;
+      $('inspector').innerHTML=`<div class="field-group"><div class="section-label">${esc(block.type)} element</div><div class="grid4">${input('X','x',block.x??0,'number','min="0" max="399"')}${input('Y','y',block.y??0,'number','min="0" max="299"')}${input('Width','w',block.w??100,'number','min="1" max="400"')}${input('Height','h',block.h??50,'number','min="1" max="300"')}</div>${specific}<div class="section-label">Layer actions</div><div class="inspector-actions"><button data-action="up">Bring forward</button><button data-action="down">Send backward</button><button data-action="duplicate">Duplicate</button><button data-action="delete" class="danger">Delete</button></div></div>`;
+      $('inspector').querySelectorAll('[data-key]').forEach(control=>control.addEventListener('input',changeProperty));
+      $('inspector').querySelectorAll('[data-action]').forEach(control=>control.addEventListener('click',()=>elementAction(control.dataset.action)));
+      const file=$('imageFile');if(file)file.addEventListener('change',uploadImage);
+    }
+    function changeProperty(event){const block=selected();if(!block)return;const control=event.target,key=control.dataset.key;let value=control.type==='checkbox'?control.checked:control.value;if(control.dataset.array)value=String(value).split(/\r?\n|,/).map(item=>item.trim()).filter(Boolean);else if(numericKeys.has(key))value=Number(value);block[key]=value;renderBlockList();updateSelection();schedulePreview()}
+    function elementAction(action){
+      const list=blocks(),index=selectedIndex;if(index<0)return;
+      if(action==='delete'){list.splice(index,1);selectedIndex=Math.min(index,list.length-1)}
+      if(action==='duplicate'){list.splice(index+1,0,{...clone(list[index]),x:Math.min(399,(list[index].x||0)+8),y:Math.min(299,(list[index].y||0)+8)});selectedIndex=index+1}
+      if(action==='up'&&index<list.length-1){[list[index],list[index+1]]=[list[index+1],list[index]];selectedIndex=index+1}
+      if(action==='down'&&index>0){[list[index],list[index-1]]=[list[index-1],list[index]];selectedIndex=index-1}
+      if(action==='clear-image'){delete list[index].image_data;delete list[index].image_name}
+      renderAll();schedulePreview()
+    }
+    function toggleVisibility(index){blocks()[index].hidden=!blocks()[index].hidden;renderAll();schedulePreview()}
+    function useSelectedEntity(){const block=selected();if(block&&['entity','weather'].includes(block.type)){block.entity_id=$('entities').value;renderAll();schedulePreview()}}
+    function uploadImage(event){
+      const file=event.target.files?.[0],block=selected();if(!file||!block)return;
+      if(file.size>1500000){$('saveStatus').textContent='Image is too large; use a file under 1.5 MB.';return}
+      const reader=new FileReader();reader.onload=()=>{block.image_data=reader.result;block.image_name=file.name;renderAll();schedulePreview()};reader.readAsDataURL(file)
+    }
+    function setLayoutOption(key,value){dashboard.layout=dashboard.layout||{blocks:[]};dashboard.layout[key]=value;schedulePreview()}
+    function schedulePreview(){clearTimeout(previewTimer);$('previewState').textContent='Updating…';previewTimer=setTimeout(previewNow,220)}
+    async function drawPreview(canvasId,config){
+      const renderConfig=clone(config);if(renderConfig.layout?.blocks)renderConfig.layout.blocks=renderConfig.layout.blocks.filter(block=>!block.hidden);
+      const response=await api('api/editor/preview',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(renderConfig)});
+      if(!response.ok){$('previewState').textContent='Preview error';return false}
+      const bitmap=await createImageBitmap(await response.blob()),context=$(canvasId).getContext('2d');context.clearRect(0,0,400,300);context.drawImage(bitmap,0,0);return true
+    }
+    async function previewNow(){const ok=await drawPreview('previewCanvas',dashboard);$('previewState').textContent=ok?'Live renderer preview':'Preview failed';updateSelection()}
+    function updateSelection(){const block=selected(),box=$('selectionBox');if(!block){box.style.display='none';return}box.style.display='block';box.style.left=`${block.x||0}px`;box.style.top=`${block.y||0}px`;box.style.width=`${Math.max(1,block.w||100)}px`;box.style.height=`${Math.max(1,block.h||50)}px`}
+    function previewPoint(event){const rect=$('previewCanvas').getBoundingClientRect();return{x:(event.clientX-rect.left)*400/rect.width,y:(event.clientY-rect.top)*300/rect.height}}
+    $('previewCanvas').addEventListener('pointerdown',event=>{
+      const point=previewPoint(event);let hit=-1;for(let index=blocks().length-1;index>=0;index--){const block=blocks()[index];if(!block.hidden&&point.x>=(block.x||0)&&point.x<=(block.x||0)+(block.w||100)&&point.y>=(block.y||0)&&point.y<=(block.y||0)+(block.h||50)){hit=index;break}}
+      if(hit<0)return;selectedIndex=hit;const block=selected();dragState={pointer:event.pointerId,start:point,x:block.x||0,y:block.y||0};event.target.setPointerCapture(event.pointerId);renderAll()
+    });
+    $('previewCanvas').addEventListener('pointermove',event=>{if(!dragState||dragState.pointer!==event.pointerId)return;const point=previewPoint(event),block=selected();block.x=Math.max(0,Math.min(399,Math.round(dragState.x+point.x-dragState.start.x)));block.y=Math.max(0,Math.min(299,Math.round(dragState.y+point.y-dragState.start.y)));updateSelection();renderBlockList()});
+    $('previewCanvas').addEventListener('pointerup',event=>{if(dragState?.pointer===event.pointerId){dragState=null;renderInspector();schedulePreview()}});
+    function applyTemplate(name){
+      if(name==='blank'&&!confirm('Clear every element from the draft?'))return;
+      if(name==='blank'){dashboard.layout={blocks:[],show_updated:false}}
+      if(name==='editorial'){dashboard.layout={show_updated:true,blocks:[
+        {type:'icon',icon_name:'home',icon_stroke:2,x:12,y:8,w:32,h:32,padding:2,card_style:'none'},
+        {type:'text',text:'AT HOME',x:52,y:9,w:180,h:32,font_family:'sans',font_size:24,bold:true,border:false,card_style:'none',padding:0},
+        {type:'clock',format:'%H:%M',x:252,y:6,w:136,h:38,font_family:'mono',font_size:29,bold:true,align:'right',valign:'middle',border:false,card_style:'none',padding:0},
+        {type:'divider',x:12,y:49,w:376,h:6,line_width:2,border:false,padding:0},
+        {type:'weather',label:'OUTSIDE',entity_id:entities.find(e=>e.domain==='weather')?.entity_id||'',show_icon:true,icon_name:'auto',icon_size:52,icon_stroke:2,x:12,y:64,w:220,h:100,font_size:24,bold:true,border:false,card_style:'none',padding:2},
+        {type:'entity',label:'INDOOR',entity_id:entities.find(e=>e.domain==='sensor'&&/temperature/.test(e.entity_id))?.entity_id||'',show_icon:true,icon_name:'temperature',icon_size:25,icon_stroke:2,x:250,y:64,w:138,h:66,font_size:20,bold:true,card_style:'accent',accent_width:5,corner_radius:4,padding:9},
+        {type:'entity',label:'HUMIDITY',entity_id:entities.find(e=>e.domain==='sensor'&&/humidity/.test(e.entity_id))?.entity_id||'',show_icon:true,icon_name:'humidity',icon_size:25,icon_stroke:2,x:250,y:139,w:138,h:66,font_size:20,bold:true,card_style:'accent',accent_width:5,corner_radius:4,padding:9},
+        {type:'presence',entity_ids:entities.filter(e=>e.domain==='person').slice(0,3).map(e=>e.entity_id),show_icon:true,icon_name:'person',icon_size:31,icon_stroke:2,x:12,y:183,w:190,h:76,font_size:14,bold:true,card_style:'filled',corner_radius:8,padding:10},
+        {type:'alert',entity_ids:[],clear_text:'Everything looks good',show_icon:true,icon_name:'auto',icon_size:23,icon_stroke:2,x:218,y:220,w:170,h:39,font_size:13,card_style:'underline',border_width:2,padding:3}
+      ]}}
+      if(name==='tiles'){dashboard.layout={show_updated:true,blocks:[
+        {type:'icon',icon_name:'home',icon_stroke:2,x:12,y:6,w:32,h:32,padding:2,card_style:'none'},
+        {type:'text',text:'HOME DASHBOARD',x:52,y:8,w:218,h:32,font_size:22,bold:true,border:false,card_style:'none',padding:0},
+        {type:'clock',format:'%H:%M',x:282,y:7,w:106,h:34,font_family:'mono',font_size:25,bold:true,align:'right',border:false,padding:0},
+        {type:'entity',label:'TEMPERATURE',entity_id:entities.find(e=>/temperature/.test(e.entity_id))?.entity_id||'',show_icon:true,icon_name:'temperature',icon_size:30,x:12,y:52,w:178,h:78,font_size:23,bold:true,card_style:'outline',corner_radius:8,padding:8},
+        {type:'entity',label:'HUMIDITY',entity_id:entities.find(e=>/humidity/.test(e.entity_id))?.entity_id||'',show_icon:true,icon_name:'humidity',icon_size:30,x:210,y:52,w:178,h:78,font_size:23,bold:true,card_style:'outline',corner_radius:8,padding:8},
+        {type:'weather',label:'WEATHER',entity_id:entities.find(e=>e.domain==='weather')?.entity_id||'',show_icon:true,icon_name:'auto',icon_size:46,x:12,y:144,w:178,h:112,font_size:21,bold:true,card_style:'outline',corner_radius:8,padding:8},
+        {type:'presence',entity_ids:entities.filter(e=>e.domain==='person').slice(0,3).map(e=>e.entity_id),show_icon:true,icon_name:'person',icon_size:32,x:210,y:144,w:178,h:112,font_size:14,card_style:'filled',corner_radius:8,padding:9}
+      ]}}
+      selectedIndex=blocks().length?0:-1;$('showUpdated').checked=!!dashboard.layout.show_updated;renderAll();schedulePreview()
+    }
+    async function save(){dashboard.title=$('title').value;const response=await api('api/editor/config',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(dashboard)});$('saveStatus').textContent=response.ok?'Saved. The display will receive this layout on its next poll.':'Save failed: '+await response.text();if(response.ok){savedDashboard=clone(dashboard);await drawPreview('currentPreview',savedDashboard)}}
+    function formatTime(value){return value?new Date(value).toLocaleString():'not recorded'}
+    async function loadStatus(){const response=await api('api/editor/status');if(!response.ok)return;const status=await response.json();$('statusIcon').className='status-dot '+status.status;$('overallStatus').textContent=status.status;$('haStatus').textContent=status.ha_status;$('deviceStatus').textContent=status.device_status;$('nextRefresh').textContent=status.next_planned_refresh?'Next planned refresh: '+formatTime(status.next_planned_refresh):'Waiting for the device to poll';$('refreshInterval').value=status.poll_interval_seconds}
+    async function manualRefresh(){const response=await api('api/editor/refresh',{method:'POST'});$('saveStatus').textContent=response.ok?'A display refresh is queued for the next device poll.':'Could not queue a refresh.';loadStatus()}
+    async function saveRefreshWindow(){const seconds=Number($('refreshInterval').value),response=await api('api/editor/settings',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({poll_interval_seconds:seconds})});$('saveStatus').textContent=response.ok?'Refresh window saved.':'Refresh window must be between 60 and 86400 seconds.';loadStatus()}
+    load();setInterval(loadStatus,30000);
+  </script>
+</body>
+</html>

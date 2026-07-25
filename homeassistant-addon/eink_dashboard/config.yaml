@@ -1,0 +1,39 @@
+name: E-paper Dashboard
+version: "0.3.0"
+slug: eink_dashboard
+description: Configurable Home Assistant e-paper dashboard renderer and layout editor.
+arch:
+  - amd64
+  - aarch64
+  - armv7
+  - armhf
+  - i386
+init: false
+startup: services
+boot: auto
+ingress: true
+ingress_port: 8080
+panel_icon: mdi:monitor-dashboard
+homeassistant_api: true
+ports:
+  8080/tcp: 8080
+ports_description:
+  8080/tcp: ESP32 frame endpoint and optional LAN editor access
+map:
+  - config:ro
+options:
+  ha_url: http://supervisor/core
+  ha_token: ""
+  device_id: home-display
+  device_token: ""
+  editor_token: ""
+  timezone: Europe/Berlin
+  poll_interval_seconds: 600
+schema:
+  ha_url: url
+  ha_token: password
+  device_id: str
+  device_token: password
+  editor_token: password
+  timezone: str
+  poll_interval_seconds: int
